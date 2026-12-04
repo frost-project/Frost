@@ -23,7 +23,6 @@ package frost.messaging.frost.gui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Desktop;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
@@ -33,7 +32,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -67,6 +65,7 @@ import org.slf4j.LoggerFactory;
 import frost.Core;
 import frost.MainFrame;
 import frost.Settings;
+import frost.ext.UriOpener;
 import frost.fileTransfer.download.DownloadManager;
 import frost.fileTransfer.download.FrostDownloadItem;
 import frost.gui.AddNewDownloadsDialog;
@@ -800,11 +799,8 @@ public class MessageTextPane extends JPanel {
             saveAttachmentsItem.addActionListener(this);
             saveAttachmentItem.addActionListener(this);
 
-            String browserAddress = Core.frostSettings.getString(Settings.BROWSER_ADDRESS);
-            if( (browserAddress != null) && (browserAddress.length() > 0) ) {
-	            openFileInBrowserItem.addActionListener(this);
-	            openAllFilesInBrowserItem.addActionListener(this);
-            }
+            openFileInBrowserItem.addActionListener(this);
+            openAllFilesInBrowserItem.addActionListener(this);
         }
 
         public void languageChanged(final LanguageEvent event) {
@@ -832,12 +828,14 @@ public class MessageTextPane extends JPanel {
                 add(saveAttachmentItem);
             }
 
-            addSeparator();
+            if (canOpenInBrowser()) {
+                addSeparator();
 
-            if (filesTable.getSelectedRow() == -1) {
-                add(openAllFilesInBrowserItem);
-            } else {
-                add(openFileInBrowserItem);
+                if (filesTable.getSelectedRow() == -1) {
+                    add(openAllFilesInBrowserItem);
+                } else {
+                    add(openFileInBrowserItem);
+                }
             }
 
             super.show(invoker, x, y);
@@ -1025,8 +1023,7 @@ public class MessageTextPane extends JPanel {
                 // freesite link
                 add(copyFreesiteLinkToClipboard);
 
-				String browserAddress = Core.frostSettings.getString(Settings.BROWSER_ADDRESS);
-	            if( (browserAddress != null) && (browserAddress.length() > 0) ) {
+				if( canOpenInBrowser() ) {
 	            	addSeparator();
 	            	add(openFileInBrowser);
 					if (allKeys.size() > 1) {
@@ -1046,8 +1043,7 @@ public class MessageTextPane extends JPanel {
                 if( allKeys.size() > 1 ) {
                     add(downloadAllFiles);
                 }
-                String browserAddress = Core.frostSettings.getString(Settings.BROWSER_ADDRESS);
-	            if( (browserAddress != null) && (browserAddress.length() > 0) ) {
+                if( canOpenInBrowser() ) {
 	            	addSeparator();
 	            	add(openFileInBrowser);
 					if (allKeys.size() > 1) {
@@ -1150,19 +1146,24 @@ public class MessageTextPane extends JPanel {
 
     }
 
-    private void openFileInBrowser_action(final List<String> items) {
-		if (!Desktop.isDesktopSupported()) {
-			return;
+	/**
+	 * @return true if a browser address is configured and there is a way to open it
+	 */
+	private static boolean canOpenInBrowser() {
+		final String browserAddress = Core.frostSettings.getString(Settings.BROWSER_ADDRESS);
+		if ((browserAddress == null) || (browserAddress.length() == 0)) {
+			return false;
 		}
-		if (!Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+		return UriOpener.canOpen();
+	}
+
+    private void openFileInBrowser_action(final List<String> items) {
+		if (!canOpenInBrowser()) {
+			logger.warn("Cannot open in browser: no browser address or browse action not supported");
 			return;
 		}
 
 		final String browserAddress = Core.frostSettings.getString(Settings.BROWSER_ADDRESS);
-		if (browserAddress.length() == 0) {
-			logger.warn("Browser address not configured");
-			return;
-		}
 		if ((items == null) || (items.size() < 1)) {
 			return;
 		}
@@ -1173,9 +1174,7 @@ public class MessageTextPane extends JPanel {
 				final URI uri = new URI(browserURI.getScheme(), browserURI
 						.getSchemeSpecificPart()
 						+ key, null);
-				Desktop.getDesktop().browse(uri);
-			} catch (IOException ex) {
-				logger.error("IOException", ex);
+				UriOpener.open(uri);
 			} catch (URISyntaxException e) {
 				logger.error("URISyntaxException", e);
 			}
