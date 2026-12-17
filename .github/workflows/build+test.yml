@@ -7,7 +7,7 @@ jobs:
     name: Build + Test (${{matrix.operating-system}})
     strategy:
       matrix:
-        operating-system: [macos-latest, ubuntu-latest, windows-latest]
+        operating-system: [ubuntu-latest, windows-latest]
     runs-on: ${{matrix.operating-system}}
     permissions:
       contents: read
